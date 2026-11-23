@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!infra/envs/*.tfvars
+
+# Sekrety
+*.pem
+*.key
+.env
+kubeconfig
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# System i edytory
+.DS_Store
+.vscode/
+.idea/

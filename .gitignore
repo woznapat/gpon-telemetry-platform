@@ -5,8 +5,10 @@
 crash.log
 *.tfvars
 !infra/envs/*.tfvars
+tfplan
+*.tfplan
 
-# Sekrety
+# Secrets
 *.pem
 *.key
 .env
@@ -19,7 +21,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# System i edytory
+# System and editors
 .DS_Store
 .vscode/
 .idea/

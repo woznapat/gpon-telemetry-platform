@@ -1,0 +1,28 @@
+groups:
+  - name: gpon
+    rules:
+      - alert: OntOpticalPowerLow
+        expr: gpon_ont_rx_power_dbm < -27
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low optical power on {{ $labels.ont_id }}"
+          description: "{{ $labels.olt }} port {{ $labels.pon_port }}: received power is {{ $value }} dBm. Check connectors, fiber bends and the splitter."
+
+      - alert: OntDown
+        expr: gpon_ont_status == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.ont_id }} is offline"
+          description: "{{ $labels.olt }} port {{ $labels.pon_port }}: no service for more than 10 minutes."
+
+      - alert: PonPortOverloaded
+        expr: gpon_pon_port_ont_count > 64
+        labels:
+          severity: warning
+        annotations:
+          summary: "PON port {{ $labels.pon_port }} on {{ $labels.olt }} is overloaded"
+          description: "{{ $value }} ONTs on one port. The design split ratio is 1:64."

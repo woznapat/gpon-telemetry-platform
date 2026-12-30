@@ -1,0 +1,23 @@
+services:
+  gpon-exporter:
+    build: ./app/gpon-exporter
+    ports:
+      - "8000:8000"
+
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - gpon-exporter
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus

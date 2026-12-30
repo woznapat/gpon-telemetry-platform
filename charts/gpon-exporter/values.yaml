@@ -12,3 +12,8 @@ resources:
     memory: 64Mi
   limits:
     memory: 128Mi
+
+    
+# Needs the Prometheus Operator in the cluster.
+monitoring:
+  enabled: false

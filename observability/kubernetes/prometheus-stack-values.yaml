@@ -1,0 +1,23 @@
+prometheus:
+  prometheusSpec:
+    retention: 1d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+# Only the GPON rules and dashboard are needed here.
+defaultRules:
+  create: false
+grafana:
+  defaultDashboardsEnabled: false
+nodeExporter:
+  enabled: false
+
+# Managed by Azure on AKS, so Prometheus cannot scrape them.
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false

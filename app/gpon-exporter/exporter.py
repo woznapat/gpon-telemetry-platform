@@ -1,6 +1,7 @@
 """Prometheus exporter for GPON ONT telemetry."""
 
-import time
+import signal
+import threading
 from collections import Counter
 
 from prometheus_client import start_http_server
@@ -70,8 +71,13 @@ class GponCollector:
 
 
 if __name__ == "__main__":
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda signum, frame: stop.set())
+    signal.signal(signal.SIGINT, lambda signum, frame: stop.set())
+
     REGISTRY.register(GponCollector(SimulatedDataSource()))
     start_http_server(PORT)
     print(f"Exporter listening on http://localhost:{PORT}/metrics")
-    while True:
-        time.sleep(1)
+
+    stop.wait()
+    print("Exporter stopped")

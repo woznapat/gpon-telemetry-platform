@@ -12,6 +12,11 @@ building one here.
 *The blue line is an ONT losing optical power. The alert fires while the
 subscriber is still online.*
 
+> **Telemetry is synthetic.** It comes from a pluggable data source that models
+> typical GPON behaviour: optical degradation, subscriber outages and errors
+> that rise as the signal drops. In production the same exporter would poll the
+> OLTs over SNMP.
+
 ## The problem
 
 An ONT in a subscriber's flat can lose optical power for weeks before anyone

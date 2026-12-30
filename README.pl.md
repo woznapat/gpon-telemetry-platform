@@ -12,6 +12,11 @@ od zera, więc buduję ją tutaj.
 *Niebieska linia to ONT, który traci moc optyczną. Alarm włącza się, gdy
 abonent nadal jest online.*
 
+> **Dane są syntetyczne.** Pochodzą z wymiennego źródła, które modeluje typowe
+> zachowanie sieci GPON: degradację sygnału, awarie u abonentów i błędy rosnące
+> wraz ze spadkiem mocy. W produkcji ten sam eksporter odpytywałby OLT-y przez
+> SNMP.
+
 ## Problem
 
 ONT w mieszkaniu abonenta potrafi tracić moc optyczną tygodniami, zanim

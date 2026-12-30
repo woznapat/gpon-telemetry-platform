@@ -2,52 +2,104 @@
 
 🇵🇱 [Wersja polska](README.pl.md)
 
-I maintained a GPON access network — a few dozen OLTs and over ten thousand
+I maintained a GPON access network: a few dozen OLTs and over ten thousand
 subscribers. I watched device telemetry through the vendor's own platform.
 I wanted to know how a platform like that is built from scratch, so I am
 building one here.
 
+![Grafana dashboard: one ONT slowly loses optical power](docs/images/grafana-dashboard.png)
+
+*The blue line is an ONT losing optical power. The alert fires while the
+subscriber is still online.*
+
 ## The problem
 
 An ONT in a subscriber's flat can lose optical power for weeks before anyone
-notices. The ticket arrives only once the link is already down — even though
+notices. The ticket arrives only once the link is already down, even though
 the data that would have predicted it was sitting on the devices all along,
 scattered, with nothing pulling it together.
 
 This project pulls it together.
 
-## What it does
+## How it works
 
-A simulator pretends to be a fleet of ONT devices and sends their telemetry:
-transmit and receive power, forward error correction counters, uptime,
-temperature. A collector takes that in, stores it as metrics and exposes
-alerting rules — for example "receive power dropped below threshold on three
-devices behind the same OLT port", which in a real network usually means one
-damaged fibre in a splitter, not three independent faults.
+```mermaid
+flowchart LR
+    subgraph exporter["gpon-exporter (Python)"]
+        source["Data source<br/>simulator today, SNMP later"] --> metrics["/metrics"]
+    end
+    prometheus["Prometheus"] -- "scrapes every 15 s" --> metrics
+    prometheus -- "firing alerts" --> alertmanager["Alertmanager"]
+    grafana["Grafana"] -- "queries" --> prometheus
+```
 
-## How it is built
+The data source is pluggable. Today it simulates 126 ONTs on two OLTs. In
+production it would poll the OLT over SNMP, and the rest of the exporter would
+stay the same.
 
-All infrastructure comes from Terraform — network, AKS cluster, container
-registry, Key Vault. The application is deployed to the cluster with Helm.
-GitHub Actions builds the image, scans it and rolls it out. Prometheus
-collects the metrics, Grafana draws the dashboards.
+## Quick start
 
-It comes up with one `terraform apply` and goes away with one
-`terraform destroy`, because I pay for it myself.
+You need Docker with Compose.
+
+```bash
+git clone https://github.com/woznapat/gpon-telemetry-platform.git
+cd gpon-telemetry-platform
+docker compose up -d
+```
+
+| Service | Address | Notes |
+| --- | --- | --- |
+| Grafana | http://localhost:3000 | `admin` / `admin`, dashboard **GPON Overview** |
+| Prometheus | http://localhost:9090 | alerts under `/alerts` |
+| Alertmanager | http://localhost:9093 | grouped alerts |
+| Exporter | http://localhost:8000/metrics | raw metrics |
+
+The simulator has three built-in faults, so every alert fires within about
+12 minutes. Clean up with `docker compose down -v`.
+
+## Alerts
+
+| Alert | Condition | Why |
+| --- | --- | --- |
+| `OntOpticalPowerLow` | below -27 dBm for 5 min | A dirty connector or a bent fiber. It comes before the outage: the subscriber is still online. |
+| `OntDown` | offline for 10 min | Shorter breaks are usually a customer power cycle. Waiting avoids alert fatigue. |
+| `PonPortOverloaded` | more than 64 ONTs | 1:64 is the common design split ratio. More ONTs means less bandwidth for each one. |
+
+![All three alerts firing in Prometheus](docs/images/prometheus-alerts.png)
+
+## Design decisions
+
+- **An offline ONT reports no optical power instead of 0.** 0 dBm is a real and
+  very strong signal, so a dead ONT would look healthy.
+- **Dashboards and alerts are code.** Delete every container and volume, start
+  again, and everything comes back without a single click.
+- **Image versions are pinned.** Everyone who clones the repository gets the
+  same stack.
+- **Faults are fixed, not random.** Every demo triggers the same alerts.
+
+## Known limitations
+
+- The data is simulated, and the degradation is much faster than in a real
+  network.
+- Alertmanager groups alerts but does not send them anywhere yet.
+- There is no alert for the exporter itself being down.
+- There are no automated tests yet.
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| `app/gpon-exporter/` | Python exporter and simulator |
+| `observability/` | Prometheus, Alertmanager and Grafana configuration |
+| `infra/` | Terraform for Azure |
+| `docker-compose.yml` | the local stack |
 
 ## Status
 
-- [x] repository skeleton
-- [ ] network in Terraform
-- [ ] AKS cluster, container registry, Key Vault
-- [ ] simulator and collector
+- [x] Exporter with a pluggable data source
+- [x] Prometheus, Alertmanager and Grafana in Docker Compose
+- [x] Alert rules and dashboard as code
+- [x] Azure network in Terraform
+- [ ] AKS cluster, container registry and remote state
 - [ ] Helm deployment
-- [ ] CI/CD pipeline
-- [ ] alerting rules and Grafana dashboard
-
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [GPON glossary](docs/gpon-glossary.md) — start here if ONT and OLT mean nothing to you
-- [Design decisions](docs/decisions.md) — what I chose and why
-- [Runbook](docs/runbook.md) — what to do when it breaks
+- [ ] CI/CD with GitHub Actions and OIDC

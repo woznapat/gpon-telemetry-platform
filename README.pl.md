@@ -1,5 +1,7 @@
 # gpon-telemetry-platform
 
+[![CI](https://github.com/woznapat/gpon-telemetry-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/woznapat/gpon-telemetry-platform/actions/workflows/ci.yml)
+
 🇬🇧 [English version](README.md)
 
 Utrzymywałam sieć dostępową GPON: kilkadziesiąt OLT-ów i kilkanaście
@@ -59,7 +61,7 @@ docker compose up -d
 | Alertmanager | http://localhost:9093 | pogrupowane alarmy |
 | Eksporter | http://localhost:8000/metrics | surowe metryki |
 
-Symulator ma trzy wbudowane usterki, więc wszystkie alarmy włączają się
+Symulator ma trzy wbudowane usterki, więc pierwsze trzy alarmy włączają się
 w ciągu około 12 minut. Sprzątanie: `docker compose down -v`.
 
 ## Alarmy
@@ -69,8 +71,38 @@ w ciągu około 12 minut. Sprzątanie: `docker compose down -v`.
 | `OntOpticalPowerLow` | poniżej -27 dBm przez 5 min | Brudne złącze albo zagięte włókno. Wyprzedza awarię: abonent jest jeszcze online. |
 | `OntDown` | offline przez 10 min | Krótsze przerwy to zwykle restart u klienta. Czekanie ogranicza fałszywe alarmy. |
 | `PonPortOverloaded` | więcej niż 64 ONT-y | 1:64 to typowy podział projektowy. Więcej ONT-ów to mniej pasma dla każdego. |
+| `ExporterDown` | brak telemetrii przez 2 min | Bez danych pozostałe alarmy milkną i sieć wygląda na zdrową. |
 
-![Trzy aktywne alarmy w Prometheusie](docs/images/prometheus-alerts.png)
+![Trzy aktywne alarmy sieciowe w Prometheusie](docs/images/prometheus-alerts.png)
+
+Alarm `ExporterDown` sprawdziłam, wyłączając eksporter w klastrze. Pozostałe
+trzy alarmy zgasły, choć symulowane usterki nadal trwały:
+
+![ExporterDown aktywny, pozostałe alarmy nieaktywne](docs/images/exporter-down-firing.png)
+
+## Running on Azure
+
+The same exporter, alerts and dashboard also run on AKS. Terraform creates the
+network, the container registry and the cluster. Helm installs the application.
+
+```mermaid
+flowchart LR
+    push["Push to main"] --> checks["Tests, Helm lint,<br/>Terraform validate"]
+    checks --> login["Azure login<br/>with OIDC"]
+    login --> image["Build and push<br/>image to ACR"]
+    image --> deploy["Helm upgrade<br/>on AKS"]
+```
+
+- **No stored passwords.** GitHub Actions logs in with a short-lived token.
+  Azure accepts it only from the main branch of this repository.
+- **Every image is tagged with its commit SHA**, so it is always clear which
+  code is running.
+- **A failed deployment rolls back** to the previous version.
+- **Pull requests only run the checks.** They never deploy.
+
+![Exporter and monitoring pods on AKS](docs/images/aks-pods.png)
+
+![The dashboard served from AKS](docs/images/aks-dashboard.png)
 
 ## Decyzje projektowe
 
@@ -86,8 +118,6 @@ w ciągu około 12 minut. Sprzątanie: `docker compose down -v`.
 
 - Dane są symulowane, a degradacja jest dużo szybsza niż w prawdziwej sieci.
 - Alertmanager grupuje alarmy, ale jeszcze nigdzie ich nie wysyła.
-- Nie ma alarmu na awarię samego eksportera.
-- Nie ma jeszcze testów automatycznych.
 
 ## Układ repozytorium
 
@@ -96,6 +126,8 @@ w ciągu około 12 minut. Sprzątanie: `docker compose down -v`.
 | `app/gpon-exporter/` | eksporter i symulator w Pythonie |
 | `observability/` | konfiguracja Prometheusa, Alertmanagera i Grafany |
 | `infra/` | Terraform dla Azure |
+| `charts/gpon-exporter/` | Helm chart |
+| `.github/workflows/` | tests and deployment |
 | `docker-compose.yml` | środowisko lokalne |
 
 ## Status
@@ -104,6 +136,7 @@ w ciągu około 12 minut. Sprzątanie: `docker compose down -v`.
 - [x] Prometheus, Alertmanager i Grafana w Docker Compose
 - [x] Alarmy i pulpit jako kod
 - [x] Sieć Azure w Terraformie
-- [ ] Klaster AKS, rejestr obrazów i zdalny stan
-- [ ] Wdrożenie Helmem
-- [ ] CI/CD w GitHub Actions z OIDC
+- [x] Klaster AKS, rejestr obrazów i zdalny stan
+- [x] Wdrożenie Helmem
+- [x] Testy automatyczne
+- [x] CI/CD w GitHub Actions z OIDC

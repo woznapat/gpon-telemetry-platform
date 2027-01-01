@@ -1,5 +1,7 @@
 # gpon-telemetry-platform
 
+[![CI](https://github.com/woznapat/gpon-telemetry-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/woznapat/gpon-telemetry-platform/actions/workflows/ci.yml)
+
 🇵🇱 [Wersja polska](README.pl.md)
 
 I maintained a GPON access network: a few dozen OLTs and over ten thousand
@@ -59,7 +61,7 @@ docker compose up -d
 | Alertmanager | http://localhost:9093 | grouped alerts |
 | Exporter | http://localhost:8000/metrics | raw metrics |
 
-The simulator has three built-in faults, so every alert fires within about
+The simulator has three built-in faults, so the first three alerts fire within about
 12 minutes. Clean up with `docker compose down -v`.
 
 ## Alerts
@@ -69,8 +71,38 @@ The simulator has three built-in faults, so every alert fires within about
 | `OntOpticalPowerLow` | below -27 dBm for 5 min | A dirty connector or a bent fiber. It comes before the outage: the subscriber is still online. |
 | `OntDown` | offline for 10 min | Shorter breaks are usually a customer power cycle. Waiting avoids alert fatigue. |
 | `PonPortOverloaded` | more than 64 ONTs | 1:64 is the common design split ratio. More ONTs means less bandwidth for each one. |
+| `ExporterDown` | no telemetry for 2 min | Without data the other alerts go quiet and the network looks healthy. |
 
-![All three alerts firing in Prometheus](docs/images/prometheus-alerts.png)
+![Three network alerts firing in Prometheus](docs/images/prometheus-alerts.png)
+
+I tested `ExporterDown` by stopping the exporter on the cluster. The other
+three alerts went inactive, although the simulated faults were still there:
+
+![ExporterDown firing while the other alerts are inactive](docs/images/exporter-down-firing.png)
+
+## Running on Azure
+
+The same exporter, alerts and dashboard also run on AKS. Terraform creates the
+network, the container registry and the cluster. Helm installs the application.
+
+```mermaid
+flowchart LR
+    push["Push to main"] --> checks["Tests, Helm lint,<br/>Terraform validate"]
+    checks --> login["Azure login<br/>with OIDC"]
+    login --> image["Build and push<br/>image to ACR"]
+    image --> deploy["Helm upgrade<br/>on AKS"]
+```
+
+- **No stored passwords.** GitHub Actions logs in with a short-lived token.
+  Azure accepts it only from the main branch of this repository.
+- **Every image is tagged with its commit SHA**, so it is always clear which
+  code is running.
+- **A failed deployment rolls back** to the previous version.
+- **Pull requests only run the checks.** They never deploy.
+
+![Exporter and monitoring pods on AKS](docs/images/aks-pods.png)
+
+![The dashboard served from AKS](docs/images/aks-dashboard.png)
 
 ## Design decisions
 
@@ -87,8 +119,6 @@ The simulator has three built-in faults, so every alert fires within about
 - The data is simulated, and the degradation is much faster than in a real
   network.
 - Alertmanager groups alerts but does not send them anywhere yet.
-- There is no alert for the exporter itself being down.
-- There are no automated tests yet.
 
 ## Repository layout
 
@@ -97,6 +127,8 @@ The simulator has three built-in faults, so every alert fires within about
 | `app/gpon-exporter/` | Python exporter and simulator |
 | `observability/` | Prometheus, Alertmanager and Grafana configuration |
 | `infra/` | Terraform for Azure |
+| `charts/gpon-exporter/` | Helm chart |
+| `.github/workflows/` | tests and deployment |
 | `docker-compose.yml` | the local stack |
 
 ## Status
@@ -105,6 +137,7 @@ The simulator has three built-in faults, so every alert fires within about
 - [x] Prometheus, Alertmanager and Grafana in Docker Compose
 - [x] Alert rules and dashboard as code
 - [x] Azure network in Terraform
-- [ ] AKS cluster, container registry and remote state
-- [ ] Helm deployment
-- [ ] CI/CD with GitHub Actions and OIDC
+- [x] AKS cluster, container registry and remote state
+- [x] Helm deployment
+- [x] Automated tests
+- [x] CI/CD with GitHub Actions and OIDC

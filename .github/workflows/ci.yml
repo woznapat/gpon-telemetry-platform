@@ -50,3 +50,40 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+
+  
+  deploy:
+    needs: [python, helm, terraform]
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: deploy
+    env:
+      IMAGE: acrgpontelemetry6b58a2.azurecr.io/gpon-exporter
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.22.1
+      - name: Build and push image
+        run: |
+          az acr login --name acrgpontelemetry6b58a2
+          docker build -t "$IMAGE:$TAG" app/gpon-exporter
+          docker push "$IMAGE:$TAG"
+      - name: Deploy with Helm
+        run: |
+          az aks get-credentials --resource-group rg-gpon-telemetry-dev --name aks-gpon-telemetry-dev
+          helm upgrade --install gpon-exporter charts/gpon-exporter \
+            --set monitoring.enabled=true \
+            --set-string image.tag="$TAG" \
+            --atomic --timeout 5m
+      - name: Show what is running
+        run: kubectl get deployment gpon-exporter -o wide

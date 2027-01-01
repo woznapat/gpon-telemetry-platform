@@ -26,3 +26,13 @@ groups:
         annotations:
           summary: "PON port {{ $labels.pon_port }} on {{ $labels.olt }} is overloaded"
           description: "{{ $value }} ONTs on one port. The design split ratio is 1:64."
+
+  
+      - alert: ExporterDown
+        expr: absent(up{job="gpon-exporter"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPON exporter is not responding"
+          description: "No telemetry for more than 2 minutes. The other GPON alerts cannot fire without data."
